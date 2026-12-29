@@ -20,9 +20,9 @@ Dynamic-resolution VLMs allocate hundreds to thousands of post-merger visual tok
 
 ---
 
-## Main Results (Qwen2.5-VL-7B & 3B)
+## Main Results (All 12,849 Official Questions on Both 7B & 3B)
 
-### Full Official 7B Benchmarks (12,849 Questions, Batch-1 RTX 4090)
+### 1. Qwen2.5-VL-7B Full Official Benchmarks (12,849 Questions, Batch-1 RTX 4090)
 
 | Keep | Method | Offline Calib. | ChartQA (2,500) | ChartQA Human | TextVQA (5,000) | DocVQA (5,349) | 3-Bench Macro | TextVQA p50 TTFT | DocVQA p50 TTFT |
 |:---:|---|:---:|---:|---:|---:|---:|---:|---:|---:|
@@ -38,18 +38,23 @@ Dynamic-resolution VLMs allocate hundreds to thousands of post-merger visual tok
 | 10% | S²Prune | No | 50.60 | 36.16 | 64.34 | 52.29 | 55.74 | 123.46 ms | 274.25 ms |
 | 10% | **QuadMass** | **No** | **52.80** | **37.92** | **76.40** | **65.26** | **64.82** | **120.15 ms** | 260.77 ms |
 
-*Bold marks the best calibration-free result per budget/column; underline marks a strictly better offline-calibrated HAWK result. Across all 6 cells combined, calibration-free QuadMass matches offline HAWK (71.82% vs. 71.82%).*
+*Multi-benchmark 20% budget/gate progression (12,849 questions): `Anchors only (K_b=0)` 78.24% → `Moran (unbounded)` 78.37% → `Ungated (cap 24)` 78.72% → **`QuadMass (η ≥ 0.18)` 78.81%** (surpassing offline HAWK 78.35%). Across all 6 cells combined, calibration-free QuadMass matches offline HAWK (71.82% vs. 71.82%).*
 
-### Zero-Calibration Cross-Scale Transfer (Qwen2.5-VL-3B, 36 Layers, 16 Heads)
+### 2. Qwen2.5-VL-3B Zero-Calibration Transfer (All 12,849 Official Questions, 36 Layers, 16 Heads)
 
-| Method | ChartQA 20% | ChartQA 10% | TextVQA 20% | TextVQA 10% | 2-Bench Avg (20%) | 2-Bench Avg (10%) | TextVQA Decode (20%) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Full | 83.68 | 83.68 | 79.59 | 79.59 | 81.63 | 81.63 | 10.12 ms/tok |
-| FastV | 58.44 | 28.96 | 75.22 | 68.38 | 66.83 | 48.67 | 9.99 ms/tok |
-| DivPrune | 57.96 | **43.28** | 67.47 | 57.62 | 62.71 | 50.45 | 9.99 ms/tok |
-| S²Prune | 51.20 | 35.88 | 46.09 | 20.63 | 48.65 | 28.26 | 10.01 ms/tok |
-| L0-Uniform-TopK | 65.56 | 38.80 | **76.09** | **69.41** | 70.83 | 54.11 | 10.00 ms/tok |
-| **QuadMass** | **67.20** | 41.56 | 76.01 | 69.14 | **71.61** | **55.35** | **10.10 ms/tok** |
+| Keep | Method | ChartQA (2,500) | TextVQA (5,000) | DocVQA (5,349) | 3-Bench Macro | TextVQA Decode | DocVQA Decode |
+|:---:|---|---:|---:|---:|---:|---:|---:|
+| 100% | Full | 83.68 | 79.59 | 93.00 | 85.42 | 10.12 ms/tok | 10.22 ms/tok |
+| 20% | FastV | 58.44 | 75.22 | 60.84 | 64.83 | 9.99 ms/tok | 10.02 ms/tok |
+| 20% | DivPrune | 57.96 | 67.47 | 62.48 | 62.64 | 9.99 ms/tok | 10.02 ms/tok |
+| 20% | S²Prune | 51.20 | 46.09 | 51.48 | 49.59 | 10.01 ms/tok | 10.01 ms/tok |
+| 20% | Ours *(K_b=0, Top-K control)* | 65.56 | <u>76.09</u> | <u>71.68</u> | 71.11 | 10.00 ms/tok | 10.01 ms/tok |
+| 20% | **QuadMass** | **67.20** | **76.01** | **71.58** | **71.60** | **10.10 ms/tok** | **10.24 ms/tok** |
+| 10% | FastV | 28.96 | 68.38 | 35.48 | 44.27 | 9.99 ms/tok | 9.99 ms/tok |
+| 10% | DivPrune | **43.28** | 57.62 | 45.52 | 48.81 | 9.98 ms/tok | 10.00 ms/tok |
+| 10% | S²Prune | 35.88 | 20.63 | 25.78 | 27.43 | 10.01 ms/tok | 10.00 ms/tok |
+| 10% | Ours *(K_b=0, Top-K control)* | 38.80 | <u>69.41</u> | <u>47.87</u> | 52.03 | 9.98 ms/tok | 10.00 ms/tok |
+| 10% | **QuadMass** | 41.56 | **69.14** | **47.75** | **52.82** | **10.09 ms/tok** | **10.24 ms/tok** |
 
 ---
 
@@ -73,11 +78,13 @@ QuadMass/
 │   ├── run_stage_5b1.py                # Ungated cap-24 7B + ChartQA component ablations
 │   ├── diag_stage_5b1.py               # Baseline mechanistic probe
 │   ├── report_stage_5b1.py             # Stage 5B-1 paired bootstrap report generator
-│   ├── run_stage_5b2.py                # 7B 50% Pareto & Qwen2.5-VL-3B baseline transfer
+│   ├── run_stage_5b2.py                # 7B 50% Pareto & Qwen2.5-VL-3B ChartQA/TextVQA baselines
 │   ├── report_stage_5b2.py             # Stage 5B-2 report generator
 │   ├── run_stage_5e.py                 # Primary Gated QuadMass (eta >= 0.18) 7B + 3B + 50% Pareto
 │   ├── diag_stage_5e.py                # Gated Theorem-1 FP64 bound & 128-image mass-drift probe
-│   ├── report_stage_5e.py              # Full Stage 5E paired cluster-bootstrap report generator
+│   ├── report_stage_5e.py              # Stage 5E paired cluster-bootstrap report generator
+│   ├── run_stage_5f.py                 # 7B full-split Anchors-only ablation & 3B DocVQA 11-cell transfer
+│   ├── report_stage_5f.py              # Full 7B + 3B three-benchmark paired bootstrap report generator
 │   ├── quadmass_chartqa.py             # ChartQA dataset adapter
 │   ├── quadmass_docvqa.py              # DocVQA dataset adapter
 │   ├── quadmass_run.py                 # Shared synchronized batch-1 benchmark harness
@@ -140,6 +147,10 @@ PYTHONPATH=src:scripts python scripts/run_stage_5b2.py --block all --shard 0 --n
 PYTHONPATH=src:scripts python scripts/run_stage_5e.py all
 PYTHONPATH=src:scripts python scripts/diag_stage_5e.py
 PYTHONPATH=src:scripts python scripts/report_stage_5e.py
+
+# 4) Full 3-benchmark 7B Anchors-only ablation & 3B DocVQA (5,349 questions, all 11 cells)
+PYTHONPATH=src:scripts python scripts/run_stage_5f.py --part all
+PYTHONPATH=src:scripts python scripts/report_stage_5f.py
 ```
 
 ---
