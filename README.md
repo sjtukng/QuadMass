@@ -38,14 +38,14 @@ Dynamic-resolution VLMs allocate hundreds to thousands of post-merger visual tok
 
 ### Zero-Calibration Cross-Scale Transfer (Qwen2.5-VL-3B, 36 Layers, 16 Heads)
 
-| Method | ChartQA 20% | ChartQA 10% | TextVQA 20% | TextVQA 10% |
-|---|---:|---:|---:|---:|
-| Full | 83.68 | 83.68 | 79.59 | 79.59 |
-| FastV | 58.44 | 28.96 | 75.22 | 68.38 |
-| DivPrune | 57.96 | **43.28** | 67.47 | 57.62 |
-| S²Prune | 51.20 | 35.88 | 46.09 | 20.63 |
-| L0-Uniform-TopK | 65.56 | 38.80 | **76.09** | **69.41** |
-| **QuadMass** | **68.04** | 42.60 | 75.86 | 68.20 |
+| Method | ChartQA 20% | ChartQA 10% | TextVQA 20% | TextVQA 10% | 2-Bench Avg (20%) | 2-Bench Avg (10%) |
+|---|---:|---:|---:|---:|---:|---:|
+| Full | 83.68 | 83.68 | 79.59 | 79.59 | 81.63 | 81.63 |
+| FastV | 58.44 | 28.96 | 75.22 | 68.38 | 66.83 | 48.67 |
+| DivPrune | 57.96 | **43.28** | 67.47 | 57.62 | 62.71 | 50.45 |
+| S²Prune | 51.20 | 35.88 | 46.09 | 20.63 | 48.65 | 28.26 |
+| L0-Uniform-TopK | 65.56 | 38.80 | **76.09** | **69.41** | 70.83 | 54.11 |
+| **QuadMass** | **68.04** | 42.60 | 75.86 | 68.20 | **71.95** | **55.40** |
 
 ---
 
