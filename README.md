@@ -1,6 +1,6 @@
 # QuadMass: Anchor-Protected Mass-Preserving Spatial KV Compression for Dynamic-Resolution Vision-Language Models
 
-Official PyTorch / Triton implementation of **QuadMass**, a **training-free** and **calibration-free** visual token and KV-cache compression method for dynamic-resolution vision-language models (e.g., Qwen2.5-VL).
+Official PyTorch / Triton implementation of **QuadMass**, a **training-free** and **calibration-free** visual token and KV-cache compression method for dynamic-resolution vision-language models (Qwen2.5-VL and Qwen3-VL).
 
 <p align="center">
   <img src="assets/overview.png" width="100%" alt="QuadMass Architecture Overview"/>
@@ -56,6 +56,21 @@ Dynamic-resolution VLMs allocate hundreds to thousands of post-merger visual tok
 | 10% | Ours *(K_b=0, Top-K control)* | 38.80 | <u>69.41</u> | <u>47.87</u> | 52.03 | 9.98 ms/tok | 10.00 ms/tok |
 | 10% | **QuadMass** | 41.56 | **69.14** | **47.75** | **52.82** | **10.09 ms/tok** | **10.24 ms/tok** |
 
+### 3. Qwen3-VL-8B-Instruct Cross-Generation Transfer (All 12,849 Official Questions, Post-DeepStack `cut=3`, 20%)
+
+Evaluates zero-calibration transfer to next-generation Qwen3-VL-8B-Instruct (36L, 32Q/8KV, QK-Norm, interleaved M-RoPE, DeepStack `[8, 16, 24]`). Because DeepStack injects features after decoder layers 0–2, compression moves to `cut=3` (33/36 = 91.7% layers compressed; physical K/V lengths verified on all 36 layers).
+
+| Keep | Method | ChartQA (2,500) | TextVQA (5,000) | DocVQA (5,349) | 3-Bench Macro | ChartQA p50 TTFT | TextVQA p50 TTFT | DocVQA p50 TTFT |
+|:---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 100% | Full | 85.28 | 82.07 | 94.99 | 87.45 | 84.94 ms | 144.48 ms | 317.53 ms |
+| 20% | FastV | 51.04 | 73.88 | 62.56 | 62.49 | 58.79 ms | 87.24 ms | **199.81 ms** |
+| 20% | DivPrune | **55.40** | 73.23 | **67.92** | **65.52** | **58.66 ms** | **87.19 ms** | 200.23 ms |
+| 20% | S²Prune | 52.24 | 56.66 | 59.89 | 56.26 | 58.95 ms | 87.40 ms | 201.89 ms |
+| 20% | Ours *(K_b=0, L3-TopK)* | 51.68 | <u>75.43</u> | 64.49 | 63.87 | 58.79 ms | 87.23 ms | 199.84 ms |
+| 20% | **QuadMass** | 51.96 | **74.19** | 66.00 | 64.05 | 66.57 ms | 88.29 ms | 201.93 ms |
+
+*Notes: (i) DocVQA 32-q boundary probe climbs monotonically from `cut=0` (41.14%) → `cut=1` (48.26%) → `cut=2` (58.46%) → `cut=3` (58.66%); (ii) post-RoPE scoring outperforms pre-RoPE at `cut=3` (256-q macro 65.15% vs. 62.36%), though heavy-tailed post-softmax scores (`CV_S = 2.30–3.40`) saturate the unchanged `τ = 0.18` gate at 100%, hurting TextVQA vs. `K_b=0` (−1.24 pp), whereas pre-RoPE logits retain domain selectivity (`66.0% / 45.3% / 18.4%`); (iii) coarser 32×32 px/token patching leaves only 439.56 mean ChartQA tokens (~88 at 20%), favoring query-agnostic DivPrune on ChartQA.*
+
 ---
 
 ## Repository Structure
@@ -70,6 +85,7 @@ QuadMass/
 │   ├── quadmass_baselines.py           # Matched FastV, DivPrune, S2Prune, HAWK, Top-K selectors
 │   ├── quadmass_qwen.py                # Qwen2.5-VL pre-decoder integration & KV-cache verification
 │   ├── quadmass_gated.py               # Online coherence-contrast gate (eta >= 0.18) & GatedPilot
+│   ├── quadmass_qwen3.py               # Qwen3-VL (DeepStack + QK-Norm + interleaved M-RoPE) integration
 │   └── main_7b_vqa_normalization.py    # Official ChartQA / TextVQA / DocVQA scoring utilities
 ├── scripts/
 │   ├── stage_main_7b.py                # Build pinned official benchmark manifests
@@ -85,6 +101,9 @@ QuadMass/
 │   ├── report_stage_5e.py              # Stage 5E paired cluster-bootstrap report generator
 │   ├── run_stage_5f.py                 # 7B full-split Anchors-only ablation & 3B DocVQA 11-cell transfer
 │   ├── report_stage_5f.py              # Full 7B + 3B three-benchmark paired bootstrap report generator
+│   ├── run_stage_5g_qwen3.py           # Qwen3-VL-8B Post-DeepStack (cut=3) 12,849-question evaluation
+│   ├── report_stage_5g_qwen3.py        # Qwen3-VL-8B paired cluster-bootstrap verifier & report generator
+│   ├── test_quadmass_qwen3.py          # Qwen3-VL DeepStack pooling, parity & memory verification test
 │   ├── quadmass_chartqa.py             # ChartQA dataset adapter
 │   ├── quadmass_docvqa.py              # DocVQA dataset adapter
 │   ├── quadmass_run.py                 # Shared synchronized batch-1 benchmark harness
@@ -151,6 +170,12 @@ PYTHONPATH=src:scripts python scripts/report_stage_5e.py
 # 4) Full 3-benchmark 7B Anchors-only ablation & 3B DocVQA (5,349 questions, all 11 cells)
 PYTHONPATH=src:scripts python scripts/run_stage_5f.py --part all
 PYTHONPATH=src:scripts python scripts/report_stage_5f.py
+
+# 5) Qwen3-VL-8B-Instruct Post-DeepStack (cut=3, 12,849 questions, 20%)
+export QWEN3_MODEL_DIR=/path/to/Qwen3-VL-8B-Instruct
+PYTHONPATH=src:scripts python scripts/test_quadmass_qwen3.py
+PYTHONPATH=src:scripts python scripts/run_stage_5g_qwen3.py --shard 0 --gpu 0
+PYTHONPATH=src:scripts python scripts/report_stage_5g_qwen3.py
 ```
 
 ---
